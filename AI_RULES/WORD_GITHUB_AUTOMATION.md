@@ -3,6 +3,48 @@
 > 仅在当前任务涉及 Word 文档直接提交 GitHub、Windows 本机 Microsoft Word 渲染 PDF、版式 QA 或相关自动化闭环时读取。  
 > 涉及 Word 内容或格式处理时，同时读取 `AI_RULES/DOCUMENT_FORMATTING.md`；涉及分支、提交、推送或 PR 时，同时读取 `AI_RULES/GIT_OPERATIONS.md`。
 
+## 快速理解（先看这里）
+
+这套方法的核心不是“让 AI 远程控制电脑”，而是把职责拆成三层：
+
+```text
+AI / ChatGPT
+负责修改 DOCX，并把 DOCX 作为二进制文件提交到 GitHub
+        ↓
+GitHub
+负责版本历史、分支、PR、Actions 触发和结果留存
+        ↓
+Windows self-hosted runner
+负责在真实 Microsoft Word 环境中把 DOCX 渲染成 PDF，并执行版式检查
+```
+
+完整闭环可以一眼理解为：
+
+```mermaid
+flowchart TD
+    A[AI 修改 Word 文档] --> B[DOCX 二进制提交 GitHub]
+    B --> C[GitHub Actions 触发]
+    C --> D[Windows self-hosted runner]
+    D --> E[Microsoft Word 原生打开 DOCX]
+    E --> F[导出 PDF]
+    F --> G[结构化版式 QA]
+    G --> H[PDF 视觉 QA]
+    H --> I{是否有明显问题}
+    I -- 有 --> A
+    I -- 无 --> J[交用户审核]
+    J --> K{用户是否明确同意}
+    K -- 否 --> A
+    K -- 是 --> L[PR / 合并正式分支]
+```
+
+其中最关键的边界是：
+
+- AI 不需要通过鼠标键盘远程操作用户电脑；
+- 用户电脑不负责保存项目历史，只作为 Word 的真实执行环境；
+- GitHub 是文档版本、Actions 和审阅流程的中心；
+- 如果 self-hosted runner 注册在 GitHub Organization 级别，可按组织权限被该组织内多个仓库复用；
+- PDF 必须来自该轮 DOCX 的真实 Word 渲染结果，不能拿旧 PDF 继续检查。
+
 ## 一、适用范围
 
 本规则用于以下任务：
