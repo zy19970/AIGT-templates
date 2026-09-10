@@ -24,7 +24,24 @@ Windows self-hosted runner
 
 ## 实现模板
 
-实际 workflow 与 PowerShell 脚本统一以 `office-renderer/word-automation-Template` 为实现模板。新项目优先从该模板建立或同步，不在规则文件中重复维护脚本细节。目标仓库中的 DOCX 保持原有目录位置，PDF 必须生成并提交到对应 DOCX 的同一目录，不要求集中到 `docs/`。
+实际 workflow 与 PowerShell 脚本统一以 `office-renderer/word-automation-Template` 为实现模板。该仓库只提供自动化方法，不作为业务 Word 文档的中转仓库。
+
+目标项目中的 Word 文件保持原有目录结构：
+
+```text
+任意目录/文件.docx
+→ Windows self-hosted runner
+→ Microsoft Word
+→ 任意目录/文件.pdf
+```
+
+要求：
+
+- 不要求把 DOCX 移到固定的 `docs/` 目录；
+- PDF 与对应 DOCX 同目录、同文件名，仅扩展名不同；
+- workflow 应扫描目标仓库中受 Git 管理的 `.docx`，而不是扫描模板仓库中的业务文件；
+- 新项目可从该模板建立；已有项目同步必要 workflow / scripts 即可；
+- 组织级 runner 按标签选择，不绑定具体电脑；多台合格机器在线时由 GitHub 选择可用 runner。
 
 ## 二、标准闭环
 
