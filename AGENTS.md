@@ -39,8 +39,9 @@
 - Word、PPT、表格、正式文档排版、模板处理：
   - `AI_RULES/DOCUMENT_FORMATTING.md`
 
-- Word 文档需要直接提交 GitHub、调用 Windows 本机 Microsoft Word 渲染 PDF、执行版式 QA 或形成自动化闭环：
+- 仅当 Word 任务还需要使用已配置的 Windows self-hosted runner，完成“目标仓库原位置 DOCX → Microsoft Word → 同目录 PDF → QA”自动化闭环时：
   - `AI_RULES/WORD_GITHUB_AUTOMATION.md`
+  - 同时按任务读取 `DOCUMENT_FORMATTING.md` 和/或 `GIT_OPERATIONS.md`。
 
 一个任务可能同时属于多个类型，此时读取所有直接相关的专项文件。
 
