@@ -24,7 +24,7 @@ Windows self-hosted runner
 
 ## 实现模板
 
-实际 workflow 与 PowerShell 脚本统一以 `office-renderer/word-automation-Template` 为实现模板。新项目优先从该模板建立或同步，不在规则文件中重复维护脚本细节。
+实际 workflow 与 PowerShell 脚本统一以 `office-renderer/word-automation-Template` 为实现模板。新项目优先从该模板建立或同步，不在规则文件中重复维护脚本细节。目标仓库中的 DOCX 保持原有目录位置，PDF 必须生成并提交到对应 DOCX 的同一目录，不要求集中到 `docs/`。
 
 ## 二、标准闭环
 
