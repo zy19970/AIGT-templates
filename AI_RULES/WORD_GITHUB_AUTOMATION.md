@@ -22,6 +22,10 @@ Windows self-hosted runner
 
 只有在目标仓库已经能够使用对应 Windows self-hosted runner 时，才执行后续自动化；否则只完成当前可验证的环节，并明确说明未渲染。
 
+## 实现模板
+
+实际 workflow 与 PowerShell 脚本统一以 `office-renderer/word-automation-Template` 为实现模板。新项目优先从该模板建立或同步，不在规则文件中重复维护脚本细节。
+
 ## 二、标准闭环
 
 ```text
