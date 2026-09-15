@@ -61,6 +61,8 @@
 12. 除非用户明确要求，不得使用以“-”“*”“•”等符号开头的项目符号列表，应优先采用连续、完整的自然段表述。
 13. **Runner 选择。** 不涉及 Word 实际版式或 Word COM 的自动化任务优先使用 GitHub 托管 Runner；仅依赖 Microsoft Word 原生渲染或版式 QA 的任务使用 Windows self-hosted runner。
 
+任务完成后，使用https://github.com/office-renderer/wechat-webhook仓库，通过创建 [notify] Issue来推送任务结果。
+
 ## 五、默认执行流程
 
 ```text
@@ -74,7 +76,7 @@
 → 执行
 → 验证
 → 检查关联影响
-→ 汇报实际完成结果
+→ 汇报和推送实际完成结果
 ```
 
 如用户当前指令与默认流程存在明确冲突，以用户知情后的最终明确指令为准。
