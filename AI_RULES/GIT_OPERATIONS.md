@@ -72,7 +72,13 @@ git push --force
 
 不要把无关修改混入同一个提交。
 
-## 六、临时操作
+## 六、Runner 选择
+
+GitHub Actions 默认优先使用 GitHub 托管 Runner。只有任务明确依赖本地环境、专用软件、设备或其他托管环境不具备的能力时，才使用 self-hosted runner。
+
+涉及 Microsoft Word 原生渲染、Word COM 或正式版式 QA 时，按 `WORD_GITHUB_AUTOMATION.md` 使用已配置的 Windows self-hosted runner。
+
+## 七、临时操作
 
 确有必要时可以使用临时脚本、临时分支、workflow 或调试文件，但应：
 
@@ -81,7 +87,7 @@ git push --force
 3. 使用结束后检查是否需要清理；
 4. 不误删用户原始文件或可复现实验所需内容。
 
-## 七、合并与推送
+## 八、合并与推送
 
 未经用户明确授权：
 
@@ -97,7 +103,7 @@ git push --force
 - 测试或必要验证结果；
 - 是否混入临时文件和无关修改。
 
-## 八、完成后的检查
+## 九、完成后的检查
 
 完成 Git 操作后，根据实际操作方式检查结果：
 
