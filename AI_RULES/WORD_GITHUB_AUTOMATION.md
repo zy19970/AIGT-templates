@@ -1,6 +1,6 @@
 # Word 与 GitHub 自动化协作规则
 
-> 仅在目标仓库需要完成“DOCX 直接进 GitHub → Windows self-hosted runner → Microsoft Word 原生渲染 PDF → PDF 回写 → 最终版式检查”闭环时读取。  
+> 仅在目标仓库需要完成“DOCX 直接进 GitHub → AI 需要格式检查时手动触发 → Windows self-hosted runner → Microsoft Word 原生渲染 PDF → PDF 回写 → 最终版式检查”闭环时读取。  
 > 普通 Word 排版只读 `DOCUMENT_FORMATTING.md`；普通 Git 操作只读 `GIT_OPERATIONS.md`。
 
 ## 一、先理解这套方法
@@ -12,7 +12,10 @@ AI / ChatGPT
 修改 DOCX，并把 DOCX 二进制提交 GitHub
         ↓
 GitHub
-保存版本、触发 Actions
+保存 DOCX 版本；普通 push 不自动渲染 PDF
+        ↓
+AI / ChatGPT
+需要进行 Word 格式或版式检查时，手动触发 workflow_dispatch
         ↓
 Windows self-hosted runner
 原生 Git 同步 → Microsoft Word → 同目录 PDF → PDF 回写仓库
@@ -22,6 +25,8 @@ GitHub-hosted runner / AI
 ```
 
 Windows self-hosted runner 只承担必须依赖本机 Windows、Microsoft Word、字体或模板环境的工作。能在 GitHub-hosted runner 或 AI 当前环境完成的打包、下载、文本分析等工作，不无必要占用 Windows Word Runner。
+
+**DOCX 提交与 PDF 渲染默认解耦。** 普通新增、修改或推送 `.docx` 不应自动触发 Word→PDF workflow；PDF 渲染是 AI 为执行格式、版式或最终视觉 QA 而按需调用的检查步骤，默认通过 `workflow_dispatch` 显式触发。
 
 用户电脑只是 Word 的真实执行环境，不需要 AI 通过鼠标键盘远程控制。
 
@@ -49,8 +54,9 @@ Windows self-hosted runner 只承担必须依赖本机 Windows、Microsoft Word�
 3. workflow 扫描目标仓库中受 Git 管理的 `.docx`，而不是把业务文件复制到模板仓库。
 4. 新项目可从模板建立；已有项目只同步必要 workflow / scripts。
 5. 组织级 runner 按标签选择，不绑定具体电脑；多台合格机器在线时由 GitHub 选择可用 runner。
+6. Word→PDF workflow 默认只使用 `workflow_dispatch` 按需手动触发，不监听普通 DOCX `push`。
 
-## 三、标准闭环：PDF 优先回写，视觉检查后置
+## 三、标准闭环：需要版式检查时再生成 PDF
 
 默认流程为：
 
@@ -59,15 +65,20 @@ Windows self-hosted runner 只承担必须依赖本机 Windows、Microsoft Word�
 → 按 GIT_OPERATIONS.md 确定目标分支，以及是否需要临时分支或 PR
 → 修改 DOCX
 → DOCX 二进制提交 GitHub
+→ 判断当前任务是否需要 Word 格式、版式或最终视觉检查
+→ 不需要：不触发本地 Runner，不生成新的 PDF
+→ 需要：AI 手动触发 workflow_dispatch
 → Windows self-hosted runner 使用原生 Git 同步目标提交
 → Microsoft Word 原生导出 PDF
 → 确认 PDF 已生成、非空且与当前 DOCX 对应
 → PDF 直接提交回 DOCX 原目录
 → 获取本轮最新 PDF
 → 对需要验收的正式材料实际做 PDF 视觉检查
-→ 有问题：修改 DOCX 后重新走完整链路
+→ 有问题：修改 DOCX，重新提交，并再次手动触发渲染检查
 → 无问题：按当前任务要求完成或交用户审核
 ```
+
+**PDF 是格式检查的输入，不是“格式检查完成后”才生成的产物。** 需要依赖 Microsoft Word 真实版式判断时，应先手动生成本轮 PDF，再由 AI 实际查看并完成视觉 QA。
 
 **不要把耗时、误报较多的启发式结构 QA 默认放在 PDF 回写之前。** PDF 成功生成后，应优先让本轮 Word 渲染结果进入仓库，使其成为后续检查的明确依据。
 
@@ -171,10 +182,11 @@ DOCX 原始字节
 
 ## 六、Word 原生渲染与 PDF 回写
 
-当目标仓库可使用 Windows self-hosted runner 时：
+当 AI 需要使用真实 Microsoft Word 版式进行格式检查，且目标仓库可使用 Windows self-hosted runner 时，手动触发：
 
 ```text
 GitHub DOCX
+→ workflow_dispatch
 → Windows self-hosted runner
 → Microsoft Word
 → ExportAsFixedFormat
@@ -244,11 +256,12 @@ artifact 不应成为 PDF 回写仓库的前置条件，也不应因为 `upload-
 
 ## 九、迭代与完成
 
-发现问题后必须重新走完整链路：
+发现问题后，如需继续依赖真实 Word 版式复核，必须重新走检查链路：
 
 ```text
 修改 DOCX
 → 重新提交
+→ AI 再次手动触发 workflow_dispatch
 → Word 重新渲染
 → PDF 重新回写
 → 获取新 PDF
@@ -288,6 +301,10 @@ runs-on: [self-hosted, Windows, X64, word]
 遇到 Word 自动化任务时，优先采用以下判断顺序：
 
 ```text
+当前任务是否需要真实 Word 格式/版式检查？
+否 → 正常提交 DOCX，不触发 Word→PDF workflow
+是 → 手动 workflow_dispatch，再使用 Windows self-hosted runner
+
 是否必须依赖 Microsoft Word？
 是 → Windows self-hosted runner
 
