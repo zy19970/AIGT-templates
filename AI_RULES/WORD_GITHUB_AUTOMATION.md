@@ -1,30 +1,37 @@
 # Word 与 GitHub 自动化协作规则
 
-> 仅在目标仓库需要完成“DOCX 直接进 GitHub → Windows self-hosted runner → Microsoft Word 原生渲染 PDF → 版式 QA”闭环时读取。  
+> 仅在目标仓库需要完成“DOCX 直接进 GitHub → Windows self-hosted runner → Microsoft Word 原生渲染 PDF → PDF 回写 → 最终版式检查”闭环时读取。  
 > 普通 Word 排版只读 `DOCUMENT_FORMATTING.md`；普通 Git 操作只读 `GIT_OPERATIONS.md`。
 
 ## 一、先理解这套方法
 
-核心职责只有三层：
+核心职责分为四层：
 
 ```text
 AI / ChatGPT
 修改 DOCX，并把 DOCX 二进制提交 GitHub
         ↓
 GitHub
-保存版本、触发 Actions、保留 PDF / QA 结果
+保存版本、触发 Actions
         ↓
 Windows self-hosted runner
-调用真实 Microsoft Word：DOCX → PDF → QA
+原生 Git 同步 → Microsoft Word → 同目录 PDF → PDF 回写仓库
+        ↓
+GitHub-hosted runner / AI
+按需打包或获取最新 PDF → 实际查看 PDF 做最终视觉检查
 ```
+
+Windows self-hosted runner 只承担必须依赖本机 Windows、Microsoft Word、字体或模板环境的工作。能在 GitHub-hosted runner 或 AI 当前环境完成的打包、下载、文本分析等工作，不无必要占用 Windows Word Runner。
 
 用户电脑只是 Word 的真实执行环境，不需要 AI 通过鼠标键盘远程控制。
 
-只有在目标仓库已经能够使用对应 Windows self-hosted runner 时，才执行后续自动化；否则只完成当前可验证的环节，并明确说明未渲染。
+只有在目标仓库已经能够使用对应 Windows self-hosted runner 时，才执行后续自动化；否则只完成当前可验证的环节，并明确说明尚未完成 Word 原生渲染。
 
-## 实现模板
+## 二、实现模板
 
-实际 workflow 与 PowerShell 脚本统一以 `office-renderer/word-automation-Template` 为实现模板。该仓库只提供自动化方法，不作为业务 Word 文档的中转仓库。
+实际 workflow 与 PowerShell 脚本统一以 `office-renderer/word-automation-Template` 当前版本为实现模板。该仓库只提供自动化方法，不作为业务 Word 文档的中转仓库。
+
+采用模板前应以模板仓库当前实际文件为准，不根据历史对话重新手写旧版本 workflow。
 
 目标项目中的 Word 文件保持原有目录结构：
 
@@ -37,34 +44,108 @@ Windows self-hosted runner
 
 要求：
 
-- 不要求把 DOCX 移到固定的 `docs/` 目录；
-- PDF 与对应 DOCX 同目录、同文件名，仅扩展名不同；
-- workflow 应扫描目标仓库中受 Git 管理的 `.docx`，而不是扫描模板仓库中的业务文件；
-- 新项目可从该模板建立；已有项目同步必要 workflow / scripts 即可；
-- 组织级 runner 按标签选择，不绑定具体电脑；多台合格机器在线时由 GitHub 选择可用 runner。
+1. 不要求把 DOCX 移到固定的 `docs/` 目录。
+2. PDF 与对应 DOCX 同目录、同文件名，仅扩展名不同。
+3. workflow 扫描目标仓库中受 Git 管理的 `.docx`，而不是把业务文件复制到模板仓库。
+4. 新项目可从模板建立；已有项目只同步必要 workflow / scripts。
+5. 组织级 runner 按标签选择，不绑定具体电脑；多台合格机器在线时由 GitHub 选择可用 runner。
 
-## 二、标准闭环
+## 三、标准闭环：PDF 优先回写，视觉检查后置
+
+默认流程为：
 
 ```text
 读取项目规则和目标文件
 → 按 GIT_OPERATIONS.md 确定目标分支，以及是否需要临时分支或 PR
 → 修改 DOCX
-→ DOCX 二进制直接提交 GitHub
-→ GitHub Actions 调用 Windows runner
+→ DOCX 二进制提交 GitHub
+→ Windows self-hosted runner 使用原生 Git 同步目标提交
 → Microsoft Word 原生导出 PDF
-→ 结构化 QA
-→ 获取 PDF 做视觉 QA
-→ 有问题：继续修改并重新渲染
+→ 确认 PDF 已生成、非空且与当前 DOCX 对应
+→ PDF 直接提交回 DOCX 原目录
+→ 获取本轮最新 PDF
+→ 对需要验收的正式材料实际做 PDF 视觉检查
+→ 有问题：修改 DOCX 后重新走完整链路
 → 无问题：按当前任务要求完成或交用户审核
 ```
 
+**不要把耗时、误报较多的启发式结构 QA 默认放在 PDF 回写之前。** PDF 成功生成后，应优先让本轮 Word 渲染结果进入仓库，使其成为后续检查的明确依据。
+
 分支、提交、PR、合并和历史保护统一遵守 `GIT_OPERATIONS.md`，本文件不重复定义。
 
-## 三、DOCX 直接写入 GitHub
+## 四、Windows self-hosted runner 的默认约束
 
-`.docx` 是二进制文件，不得按 UTF-8 文本写入。
+### 1. self-hosted Word job 默认不下载外部 Action
 
-当 GitHub 工具支持 Git Data 时，优先使用：
+Windows Word Runner 的核心 job 应尽量做到 **零 `uses:`**。
+
+默认不要在该 job 中使用：
+
+```yaml
+uses: actions/checkout@v5
+uses: actions/upload-artifact@v4
+```
+
+原因是外部 Action 会在 job 初始化阶段下载；当 self-hosted Runner 访问 `codeload.github.com` 较慢或不稳定时，可能在 Word 尚未启动之前就消耗大量时间甚至失败。
+
+推荐使用：
+
+```text
+原生 git fetch / checkout
+→ Word 原生渲染
+→ git commit / push PDF
+```
+
+需要 artifact 时，优先由 `ubuntu-latest` 等 GitHub-hosted runner 在后续 job 中执行 `actions/checkout` 和 `actions/upload-artifact`。
+
+网络代理可作为诊断或应急手段，但默认方案应优先从架构上消除 Windows Word Runner 对外部 Action 下载的依赖，而不是把主链路绑定到固定代理。
+
+### 2. self-hosted 工作区是持久的，不把旧远程跟踪引用当权威状态
+
+self-hosted Runner 可能长期复用同一工作目录，因此本地 `origin/<branch>` 可能陈旧或与远端历史出现分叉。
+
+提交 PDF 前需要判断目标分支是否在渲染期间前进时，优先直接读取远端真实 SHA，例如：
+
+```text
+git ls-remote origin refs/heads/<branch>
+```
+
+再与本轮 `HEAD` 比较。
+
+不要为了获得远端 SHA 而机械地用浅 `fetch` 强制更新长期存在的 `origin/<branch>` 本地引用；这可能因 non-fast-forward 产生与业务文件无关的失败。
+
+### 3. 防止旧任务回写覆盖新版本
+
+同一分支的 Word 渲染 workflow 默认应考虑：
+
+```yaml
+concurrency:
+  group: word-render-${{ github.ref }}
+  cancel-in-progress: true
+```
+
+同时，在提交 PDF 前再次读取远端分支 SHA；如果分支已经前进，当前任务不得强行把基于旧 DOCX 生成的 PDF 推回新版本。
+
+不得使用 force push 解决这类问题。
+
+### 4. workflow 内的 GITHUB_TOKEN 推送不会可靠地递归触发下一条 workflow
+
+不要设计成：
+
+```text
+workflow A 用 GITHUB_TOKEN 推送 DOCX/PDF
+→ 假设这次 push 自动触发 workflow B
+```
+
+如果后续动作是当前闭环的一部分，应优先放在同一个 workflow 的后续 job 中；确需单独触发时，使用明确的 `workflow_dispatch`、外部授权调用或其他显式调度机制。
+
+不要依赖 `GITHUB_TOKEN` push 的递归触发行为完成关键链路。
+
+## 五、DOCX 修改与二进制写入
+
+`.docx` 是二进制 ZIP/OOXML 文件，不得按 UTF-8 文本写入。
+
+当 GitHub 工具支持 Git Data 时，可使用：
 
 ```text
 DOCX 原始字节
@@ -77,16 +158,18 @@ DOCX 原始字节
 
 要求：
 
-- 必须使用真实 DOCX 原始字节；
-- 新版本原则上覆盖同一路径，依靠 Git 历史保留版本；
-- 不无意义创建 `v2`、`final`、`最终版2` 等重复文件；
-- 不强制更新分支引用；
-- 提交后验证目标 DOCX 已进入预期分支和提交；
-- 遇到文件大小或接口限制时明确报告，不擅自改用其他存储方式。
+1. 必须使用真实 DOCX 原始字节。
+2. 新版本原则上覆盖同一路径，依靠 Git 历史保留版本。
+3. 不无意义创建 `v2`、`final`、`最终版2` 等重复文件。
+4. 不强制更新分支引用。
+5. 提交后验证目标 DOCX 已进入预期分支和提交。
+6. 普通 `create_file` / `update_file` 文本接口不作为 DOCX 二进制写入方案。
 
-普通 `create_file` / `update_file` 文本接口不作为 DOCX 二进制写入方案。
+正式 DOCX 不应把“直接解包并整体重写 OOXML”作为默认编辑方法。低层 OOXML 修改如果改变包内 XML、关系或序列化结果，必须在提交前或提交后通过 Microsoft Word 原生重新打开验证；如果 Word 提示文件损坏、需要修复或无法正常打开，该修改不得作为正式结果。
 
-## 四、Word 原生渲染
+在已经具备 Microsoft Word 的 Windows Runner 上进行小范围正式 Word 修正时，可优先使用 Word COM 原生打开、修改、保存，并再次打开验证，以降低包结构兼容性风险。
+
+## 六、Word 原生渲染与 PDF 回写
 
 当目标仓库可使用 Windows self-hosted runner 时：
 
@@ -96,24 +179,70 @@ GitHub DOCX
 → Microsoft Word
 → ExportAsFixedFormat
 → PDF
+→ 与 DOCX 同目录回写 GitHub
 ```
 
 正式版式以该轮 Microsoft Word 生成的 PDF 为准。除非用户明确接受差异，不把 LibreOffice、Pandoc 等其他排版引擎生成的 PDF 当作正式版式依据。
 
-渲染前确认 runner、Word、字体/模板和目标提交；渲染后确认 PDF 实际生成、非空且与当前 DOCX 对应。
+渲染后至少确认：
 
-## 五、版式 QA
+1. Word 能正常打开目标 DOCX。
+2. PDF 实际生成且文件非空。
+3. PDF 路径与对应 DOCX 一一匹配。
+4. 提交 PDF 前目标分支没有在渲染期间发生导致结果过期的变化。
+5. PDF 实际推送到了预期分支，而不是仅存在于 Runner 临时目录。
 
-QA 分两层：
+如果 Word 原生导出成功但 PDF 推送失败，应把问题区分为 Git/网络问题，不得误报成文档格式失败。
 
-1. **结构化 QA**：用 Word COM / 文档结构检查机器可稳定判断的问题，例如空白页、表格超宽、浮动对象越界、异常小字号、短尾行等。
-2. **PDF 视觉 QA**：实际查看本轮 Word 生成的 PDF，检查标题、分页、缩进、表格、图片、页眉页脚、横纵页面及整体可读性。
+## 七、版式 QA 的正确分工
 
-具体文档格式要求继续遵守 `DOCUMENT_FORMATTING.md`，本文件不重复列举全部排版规则。
+QA 分为两类，但二者地位不同。
 
-没有实际获取并检查本轮 PDF 时，不得声称“版式正常”或“全文版式已检查”。
+### 1. PDF 视觉 QA：最终验收依据
 
-## 六、迭代与完成
+对本轮 Word 生成并已回写的 PDF 实际查看，检查：
+
+1. 页面是否完整，有无异常空白页。
+2. 标题、正文、缩进、行距是否明显异常。
+3. 表格是否溢出、遮挡、过度压缩或跨页异常。
+4. 图片、浮动对象、页眉页脚是否错位。
+5. 横纵页面是否合理。
+6. 是否存在明显难读或与模板不一致的版面。
+
+用户要求“最终格式检查”时，应优先检查真正需要提交或验收的正式材料。除非用户要求全仓库检查，不要把空白模板、历史背景资料、通知原件等无关 DOCX 全部纳入耗时的最终视觉验收。
+
+没有实际获取并检查本轮 PDF 时，不得声称“版式正常”“全文格式已检查”或“没有排版问题”。
+
+### 2. 结构化 QA：按需辅助，不默认阻塞 PDF
+
+Word COM / 文档结构脚本可用于检查机器能够较稳定判断的问题，但默认不对全仓库全部 DOCX 执行逐段、逐行的重型扫描。
+
+结构化 QA 适合：
+
+1. 用户明确要求机器化全文排查某类问题。
+2. 已经发现某一类可稳定复现的问题，需要定向扩大检查。
+3. 检查明确的硬错误，例如 Word 无法打开、PDF 无法生成、输出为空，或经过验证可靠的表格/对象越界规则。
+
+类似“短尾行”“疑似分页不美观”等启发式规则容易产生大量假阳性，不应默认作为整个 workflow 的 FAIL 条件，更不应因此阻止已经正确生成的 PDF 回写仓库。
+
+如果结构化 QA 本身耗时明显高于 Word 渲染，应重新评估检查范围和规则可靠性，而不是机械增加 timeout。
+
+## 八、artifact 与仓库 PDF 的关系
+
+仓库中与 DOCX 同目录的最新 PDF 是本轮 Word 渲染结果的主要版本化载体。
+
+artifact 的主要用途是：
+
+```text
+集中下载若干正式 PDF
+→ 供 AI / 人工视觉检查
+```
+
+artifact 不应成为 PDF 回写仓库的前置条件，也不应因为 `upload-artifact` 下载或网络失败而阻止有效 PDF 进入仓库。
+
+如果需要 artifact，优先由 GitHub-hosted runner 在 PDF 回写成功后打包。
+
+## 九、迭代与完成
 
 发现问题后必须重新走完整链路：
 
@@ -121,22 +250,58 @@ QA 分两层：
 修改 DOCX
 → 重新提交
 → Word 重新渲染
-→ 重新 QA
+→ PDF 重新回写
+→ 获取新 PDF
+→ 重新检查受影响文件
 ```
 
 不得修改 DOCX 后继续沿用旧 PDF。
 
-只有相关环节实际完成后，才能声称本轮自动化处理完成。如果本任务通过 PR 供用户审核，自动渲染成功或 QA 通过都不等于用户已经批准合并。
+如果只修改一份正式文件，修正后的重点复核可以集中在受影响文件；若修改可能影响模板、公共样式或多份文档，则扩大到相应影响范围。
 
-## 七、异常处理
+只有相关环节实际完成后，才能声称本轮自动化处理完成。如果本任务通过 PR 供用户审核，自动渲染成功或视觉 QA 通过都不等于用户已经批准合并。
 
-- **Runner Offline：** 保留 DOCX 提交，说明尚未渲染。
-- **Word 渲染失败：** 保留 DOCX 和日志，不把错误 PDF 当正式结果。
-- **字体/模板环境不一致：** 当前 PDF 不作为权威版式。
-- **QA 失败：** 保留问题结果，继续修改。
-- **GitHub 二进制写入失败：** 说明真实限制，不擅自换存储方案。
-- **链路只完成一部分：** 明确区分已完成和未验证环节。
+## 十、异常处理
 
-## 八、组织级 runner
+1. **Runner Offline / 长时间 queued：** 保留 DOCX 提交，说明尚未渲染；不要把等待 Runner 接单误判成 Word 处理慢。
+2. **停在 Download action repository：** 优先检查是否仍在 self-hosted Word job 使用外部 `uses:`，按模板改回原生 Git / hosted artifact 方案。
+3. **Word 渲染失败：** 保留 DOCX 和日志，不把错误或旧 PDF 当正式结果。
+4. **字体/模板环境不一致：** 当前 PDF 不作为权威版式。
+5. **PDF 生成成功、push 失败：** 按 Git/网络问题处理，不误判为排版失败。
+6. **分支在渲染期间前进：** 拒绝回写旧 PDF，重新基于最新提交渲染。
+7. **结构化 QA 大量 FAIL/WARN：** 先判断是否为规则误报；不得在未看最终 PDF 的情况下直接认定正式文件版式损坏。
+8. **GitHub 二进制写入失败：** 说明真实限制，不擅自换存储方案。
+9. **链路只完成一部分：** 明确区分 DOCX 已提交、Word 已渲染、PDF 已回写、PDF 已视觉检查等状态。
+
+## 十一、组织级 runner
 
 如果 self-hosted runner 注册在 GitHub Organization 级别，可按组织权限供该组织内多个仓库复用。每个仓库仍需有自己的触发 workflow 或其他调用方式；组织级 runner 只提供执行能力，不会自动让所有仓库具备 Word 渲染流程。
+
+不同项目不应硬编码具体 Runner 电脑名称，只使用约定标签，例如：
+
+```yaml
+runs-on: [self-hosted, Windows, X64, word]
+```
+
+## 十二、最重要的默认判断
+
+遇到 Word 自动化任务时，优先采用以下判断顺序：
+
+```text
+是否必须依赖 Microsoft Word？
+是 → Windows self-hosted runner
+
+Windows job 是否必须使用外部 Action？
+通常否 → 原生 Git + Word + PDF push
+
+PDF 是否已经成功生成？
+是 → 优先回写仓库
+
+是否真的需要结构化 QA？
+按当前任务和已知问题决定，不默认全量扫描
+
+是否已经查看本轮最终 PDF？
+否 → 不声称格式检查完成
+```
+
+这套判断优先于为了“流程看起来完整”而增加不必要的 Action、全量扫描、重复渲染和中间产物。
