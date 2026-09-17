@@ -1,6 +1,6 @@
 # Word 与 GitHub 自动化协作规则
 
-> 仅在目标仓库需要完成“DOCX 直接进 GitHub → AI 需要格式检查时手动触发 → Windows self-hosted runner → Microsoft Word 原生渲染 PDF → PDF 回写 → 最终版式检查”闭环时读取。  
+> 仅在当前任务涉及 DOCX 二进制提交 GitHub，或需要完成“DOCX 直接进 GitHub → AI 需要格式检查时手动触发 → Windows self-hosted runner → Microsoft Word 原生渲染 PDF → PDF 回写 → 最终版式检查”闭环时读取。  
 > 普通 Word 排版只读 `DOCUMENT_FORMATTING.md`；普通 Git 操作只读 `GIT_OPERATIONS.md`。
 
 ## 一、先理解这套方法
@@ -152,31 +152,34 @@ workflow A 用 GITHUB_TOKEN 推送 DOCX/PDF
 
 不要依赖 `GITHUB_TOKEN` push 的递归触发行为完成关键链路。
 
-## 五、DOCX 修改与二进制写入
+## 五、DOCX 二进制提交 GitHub
 
-`.docx` 是二进制 ZIP/OOXML 文件，不得按 UTF-8 文本写入。
+`.docx` 是二进制 ZIP/OOXML 文件，不得按 UTF-8 文本写入。当前环境支持 GitHub Git Data 时，**默认直接使用 Git Data 写入，不通过临时 workflow、临时 Base64 文件或云盘中转搬运 DOCX**。
 
-当 GitHub 工具支持 Git Data 时，可使用：
+标准路径：
 
 ```text
 DOCX 原始字节
-→ Base64
+→ 可选：记录文件大小和 SHA256
+→ Base64（仅作为 create_blob 的 API 传输编码）
 → create_blob（encoding=base64）
-→ create_tree
-→ create_commit
+→ create_tree（基于目标分支当前 tree，将目标路径指向新 blob）
+→ create_commit（parent 为目标分支当前 HEAD）
 → update_ref（force=false）
+→ 重新读取目标路径并验证提交结果
 ```
 
 要求：
 
-1. 必须使用真实 DOCX 原始字节。
-2. 新版本原则上覆盖同一路径，依靠 Git 历史保留版本。
-3. 不无意义创建 `v2`、`final`、`最终版2` 等重复文件。
-4. 不强制更新分支引用。
-5. 提交后验证目标 DOCX 已进入预期分支和提交。
-6. 普通 `create_file` / `update_file` 文本接口不作为 DOCX 二进制写入方案。
+1. `Base64` 只用于 `create_blob` 的传输参数，不把 Base64、gzip 分片或其他二进制载荷保存成临时仓库文件再由 workflow 解码。
+2. 普通 `create_file` / `update_file` 是 UTF-8 文本接口，不用于 `.docx`、`.xlsx`、`.pptx`、`.pdf` 等二进制文件。
+3. 创建 tree 和 commit 前以目标分支最新 HEAD 为基线；`update_ref` 使用 `force=false`。如果分支已前进，应重新读取最新状态，不用 force push 覆盖。
+4. 新版本原则上覆盖原路径，依靠 Git 历史保留版本，不无意义创建 `v2`、`final`、`最终版2` 等重复文件。
+5. API 调用成功不等于文件已正确进入仓库。提交后至少确认目标路径存在于预期分支和新 commit，且 blob 已更新；环境允许时再核对文件大小或哈希。
+6. 不把 workflow 已启动、临时文件已生成或中间载荷已上传当作 DOCX 推送完成的依据。
+7. 如果当前 GitHub 工具不支持 Git Data、文件超过当前连接器实际可处理范围，或直接二进制写入失败，应如实说明限制；优先改用已经持有完整文件的环境执行普通 `git add / commit / push`，不要自行增加云盘或复杂中转链路。
 
-正式 DOCX 不应把“直接解包并整体重写 OOXML”作为默认编辑方法。低层 OOXML 修改如果改变包内 XML、关系或序列化结果，必须在提交前或提交后通过 Microsoft Word 原生重新打开验证；如果 Word 提示文件损坏、需要修复或无法正常打开，该修改不得作为正式结果。
+二进制传输完整与 Word 文档结构有效是两件事。正式 DOCX 不应把“直接解包并整体重写 OOXML”作为默认编辑方法；低层 OOXML 修改如果改变包内 XML、关系或序列化结果，必须进行相应完整性验证，涉及正式版式或兼容性时再通过 Microsoft Word 原生重新打开验证。Word 提示文件损坏、需要修复或无法正常打开时，不得把问题简单归因于 GitHub 推送。
 
 在已经具备 Microsoft Word 的 Windows Runner 上进行小范围正式 Word 修正时，可优先使用 Word COM 原生打开、修改、保存，并再次打开验证，以降低包结构兼容性风险。
 
@@ -301,6 +304,9 @@ runs-on: [self-hosted, Windows, X64, word]
 遇到 Word 自动化任务时，优先采用以下判断顺序：
 
 ```text
+当前任务是否只是把 DOCX 提交 GitHub？
+是 → 优先 Git Data 直接二进制写入，不触发 Runner
+
 当前任务是否需要真实 Word 格式/版式检查？
 否 → 正常提交 DOCX，不触发 Word→PDF workflow
 是 → 手动 workflow_dispatch，再使用 Windows self-hosted runner
