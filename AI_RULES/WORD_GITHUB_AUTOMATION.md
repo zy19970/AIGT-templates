@@ -2,7 +2,7 @@
 
 > 仅在当前任务涉及 DOCX 二进制提交 GitHub，或需要完成“DOCX 进入 GitHub → AI 需要格式检查时手动触发 → Windows self-hosted runner → Microsoft Word 原生渲染 PDF → PDF 回写 → 最终版式检查”闭环时读取。  
 > 本规则描述 Office 二进制文件进入 GitHub 后的自动化处理链路，不定义项目 Office 文件的日常承载位置。对于使用网盘/云盘承载 Office 工作文件的项目，日常同步按 `OFFICE_CLOUD_SYNC.md` 执行；当用户明确要求、需要 Microsoft Word 原生渲染或 PDF 版式 QA、需要里程碑归档，或项目级规则明确要求时，可以将当前 Office 文件按需提交 GitHub 并进入本链路。  
-> 普通 Word 排版只读 `DOCUMENT_FORMATTING.md`；普通 Git 操作只读 `GIT_OPERATIONS.md`。
+> 不涉及 Word-GitHub 自动化链路时，无需读取本文件；普通 Word 排版按 `DOCUMENT_FORMATTING.md` 执行，普通 Git 操作按 `GIT_OPERATIONS.md` 执行，其他直接相关专项规则仍按 `AGENTS.md` 路由读取。
 
 ## 一、先理解这套方法
 
