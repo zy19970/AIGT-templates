@@ -2,7 +2,7 @@
 
 > 仅在项目明确采用“GitHub 保存可比较文本、修改历史和同步记录；网盘/云盘承载 Word、Excel、PPT 等 Office 二进制工作文件”的协作方式时读取。  
 > 本规则不把 GitHub 与网盘/云盘定义为两个平级、互斥的版本体系。GitHub 继续承担项目文本、修改历史和修改思路管理；网盘/云盘主要解决 Office 二进制文件的可靠上传、下载、日常打开和同步。具体网盘/云盘服务、项目目录、Office 与 Markdown 的对应关系由项目级 `AGENTS.md` 或其他正式项目规则定义。  
-> 涉及 Git 操作时同时读取 `GIT_OPERATIONS.md`；涉及 Office 内容、模板或版式时同时读取 `DOCUMENT_FORMATTING.md`。
+> 涉及 Office 内容、模板或版式时同时读取 `DOCUMENT_FORMATTING.md`。
 
 ## 一、先确定协作方式
 
