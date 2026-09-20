@@ -40,17 +40,13 @@
 - Word、PPT、表格、正式文档排版、模板处理：
   - `AI_RULES/DOCUMENT_FORMATTING.md`
 
-- 项目使用网盘/云盘承载 Office 二进制工作文件，同时由 GitHub 保存对应 Markdown/文本、修改历史和同步记录：
+- 项目使用网盘/云盘承载 Office 二进制工作文件，并由 GitHub 管理对应 Markdown/文本、修改历史和同步记录：
   - `AI_RULES/OFFICE_CLOUD_SYNC.md`
-  - 涉及分支、提交、PR 等 Git 操作时同时读取 `GIT_OPERATIONS.md`；涉及文档内容或版式时同时读取 `DOCUMENT_FORMATTING.md`。
-  - GitHub 继续承担项目版本、修改历史和修改思路管理；网盘/云盘主要作为 Word、Excel、PPT 等 Office 二进制文件更可靠的上传、下载和日常使用通道，不把两者视为平级且互斥的两套版本体系。
-  - 用户明确要求、需要 Microsoft Word 原生渲染或 PDF 版式 QA、需要里程碑归档，或项目级规则明确要求时，Office 文件可以按需进入 GitHub 及 `WORD_GITHUB_AUTOMATION.md` 链路；这不改变网盘/云盘作为该项目 Office 日常工作文件承载位置的约定，也不要求日常每次修改都把 Office 二进制同步进 GitHub。
 
 - DOCX 二进制提交 GitHub，或使用 Windows self-hosted runner 完成“目标仓库原位置 DOCX → Microsoft Word → 同目录 PDF → QA”自动化闭环：
   - `AI_RULES/WORD_GITHUB_AUTOMATION.md`
-  - 涉及分支、提交、PR 等 Git 操作时同时读取 `GIT_OPERATIONS.md`；涉及文档内容或版式时同时读取 `DOCUMENT_FORMATTING.md`。
 
-一个任务可能同时属于多个类型，此时读取所有直接相关的专项文件。
+一个任务可能同时属于多个类型，此时读取所有直接相关的专项文件；专项文件之间的职责和衔接以对应专项规则为准，不在本入口重复定义。
 
 ## 四、共性工作原则
 
