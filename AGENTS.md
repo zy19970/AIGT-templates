@@ -39,6 +39,11 @@
 - Word、PPT、表格、正式文档排版、模板处理：
   - `AI_RULES/DOCUMENT_FORMATTING.md`
 
+- Office 二进制主文件存放在网盘/云盘，GitHub 保存对应 Markdown/文本、修改历史和同步记录：
+  - `AI_RULES/OFFICE_CLOUD_SYNC.md`
+  - 涉及分支、提交、PR 等 Git 操作时同时读取 `GIT_OPERATIONS.md`；涉及文档内容或版式时同时读取 `DOCUMENT_FORMATTING.md`。
+  - 该模式与下述“Office 文件本体进入 GitHub”的日常存储模式默认二选一，由项目级规则明确声明；仅在项目明确要求里程碑归档或专项操作时，才对单次任务同时适用两套规则。
+
 - DOCX 二进制提交 GitHub，或使用 Windows self-hosted runner 完成“目标仓库原位置 DOCX → Microsoft Word → 同目录 PDF → QA”自动化闭环：
   - `AI_RULES/WORD_GITHUB_AUTOMATION.md`
   - 涉及分支、提交、PR 等 Git 操作时同时读取 `GIT_OPERATIONS.md`；涉及文档内容或版式时同时读取 `DOCUMENT_FORMATTING.md`。

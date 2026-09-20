@@ -1,9 +1,12 @@
 # Word 与 GitHub 自动化协作规则
 
 > 仅在当前任务涉及 DOCX 二进制提交 GitHub，或需要完成“DOCX 直接进 GitHub → AI 需要格式检查时手动触发 → Windows self-hosted runner → Microsoft Word 原生渲染 PDF → PDF 回写 → 最终版式检查”闭环时读取。  
+> 本规则对应“Office 文件本体进入 GitHub”的 GitHub 原生存储模式，也可用于项目明确要求的单次 Office 里程碑归档。项目级规则已经声明采用“GitHub + 网盘/云盘双存储模式”时，日常 Office 文件同步优先读取 `OFFICE_CLOUD_SYNC.md`，不得仅因本规则存在就把 Office 二进制文件重新纳入 GitHub 日常存储。  
 > 普通 Word 排版只读 `DOCUMENT_FORMATTING.md`；普通 Git 操作只读 `GIT_OPERATIONS.md`。
 
 ## 一、先理解这套方法
+
+本文件描述 GitHub 原生存储链路，不负责定义网盘/云盘与 GitHub 之间的日常同步机制。双存储项目只有在用户或项目级规则明确要求将某个 Office 文件归档进 GitHub、或明确采用本链路完成专项操作时，才进入本文件后续流程。
 
 核心职责分为四层：
 
@@ -304,6 +307,10 @@ runs-on: [self-hosted, Windows, X64, word]
 遇到 Word 自动化任务时，优先采用以下判断顺序：
 
 ```text
+项目级规则是否声明采用 GitHub + 网盘/云盘双存储模式？
+是 → 日常同步先按 OFFICE_CLOUD_SYNC.md 执行；除非明确要求 GitHub 归档或本链路专项操作，否则不继续执行 DOCX 入库流程
+否 → 继续判断
+
 当前任务是否只是把 DOCX 提交 GitHub？
 是 → 优先 Git Data 直接二进制写入，不触发 Runner
 
