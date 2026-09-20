@@ -1,0 +1,37 @@
+name: Cleanup merged branches
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cleanup-merged-branches.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete merged branches
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          branches=(
+            "docs/word-binary-push"
+            "feat/office-cloud-sync"
+            "fix/office-cloud-role"
+            "fix/office-sync-single-commit"
+            "review/git-operations-baseline"
+          )
+
+          for branch in "${branches[@]}"; do
+            if git ls-remote --exit-code --heads "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "refs/heads/${branch}" >/dev/null 2>&1; then
+              git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" --delete "${branch}"
+            else
+              echo "Branch already absent: ${branch}"
+            fi
+          done
