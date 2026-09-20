@@ -1,12 +1,12 @@
 # Word 与 GitHub 自动化协作规则
 
-> 仅在当前任务涉及 DOCX 二进制提交 GitHub，或需要完成“DOCX 直接进 GitHub → AI 需要格式检查时手动触发 → Windows self-hosted runner → Microsoft Word 原生渲染 PDF → PDF 回写 → 最终版式检查”闭环时读取。  
-> 本规则对应“Office 文件本体进入 GitHub”的 GitHub 原生存储模式，也可用于项目明确要求的单次 Office 里程碑归档。项目级规则已经声明采用“GitHub + 网盘/云盘双存储模式”时，日常 Office 文件同步优先读取 `OFFICE_CLOUD_SYNC.md`，不得仅因本规则存在就把 Office 二进制文件重新纳入 GitHub 日常存储。  
+> 仅在当前任务涉及 DOCX 二进制提交 GitHub，或需要完成“DOCX 进入 GitHub → AI 需要格式检查时手动触发 → Windows self-hosted runner → Microsoft Word 原生渲染 PDF → PDF 回写 → 最终版式检查”闭环时读取。  
+> 本规则描述 Office 二进制文件进入 GitHub 后的自动化处理链路，不定义项目 Office 文件的日常承载位置。对于使用网盘/云盘承载 Office 工作文件的项目，日常同步按 `OFFICE_CLOUD_SYNC.md` 执行；当用户明确要求、需要 Microsoft Word 原生渲染或 PDF 版式 QA、需要里程碑归档，或项目级规则明确要求时，可以将当前 Office 文件按需提交 GitHub 并进入本链路。  
 > 普通 Word 排版只读 `DOCUMENT_FORMATTING.md`；普通 Git 操作只读 `GIT_OPERATIONS.md`。
 
 ## 一、先理解这套方法
 
-本文件描述 GitHub 原生存储链路，不负责定义网盘/云盘与 GitHub 之间的日常同步机制。双存储项目只有在用户或项目级规则明确要求将某个 Office 文件归档进 GitHub、或明确采用本链路完成专项操作时，才进入本文件后续流程。
+本文件是一条按需调用的 GitHub + Microsoft Word 自动化工具链，不与网盘/云盘构成互斥的存储模式。使用网盘/云盘承载 Office 工作文件的项目，GitHub 仍负责 Markdown/文本、修改历史和修改思路；网盘/云盘中的当前 Office 文件可以在本轮需要真实 Word 渲染、PDF 版式 QA、GitHub 归档或用户明确要求时作为输入进入本链路。进入本链路不意味着此后所有 Office 文件都必须在 GitHub 中日常维护。
 
 核心职责分为四层：
 
@@ -65,9 +65,10 @@ Windows self-hosted runner 只承担必须依赖本机 Windows、Microsoft Word�
 
 ```text
 读取项目规则和目标文件
-→ 按 GIT_OPERATIONS.md 确定目标分支，以及是否需要临时分支或 PR
-→ 修改 DOCX
-→ DOCX 二进制提交 GitHub
+→ 按 GIT_OPERATIONS.md 确定目标分支；只有用户明确要求 PR 时才进入 PR 流程
+→ 如果项目 Office 日常位于网盘/云盘，先取得当前最新 DOCX
+→ 按当前任务修改或确认 DOCX
+→ 将本轮需要进入自动化链路的 DOCX 二进制提交 GitHub
 → 判断当前任务是否需要 Word 格式、版式或最终视觉检查
 → 不需要：不触发本地 Runner，不生成新的 PDF
 → 需要：AI 手动触发 workflow_dispatch
@@ -180,7 +181,7 @@ DOCX 原始字节
 4. 新版本原则上覆盖原路径，依靠 Git 历史保留版本，不无意义创建 `v2`、`final`、`最终版2` 等重复文件。
 5. API 调用成功不等于文件已正确进入仓库。提交后至少确认目标路径存在于预期分支和新 commit，且 blob 已更新；环境允许时再核对文件大小或哈希。
 6. 不把 workflow 已启动、临时文件已生成或中间载荷已上传当作 DOCX 推送完成的依据。
-7. 如果当前 GitHub 工具不支持 Git Data、文件超过当前连接器实际可处理范围，或直接二进制写入失败，应如实说明限制；优先改用已经持有完整文件的环境执行普通 `git add / commit / push`，不要自行增加云盘或复杂中转链路。
+7. 如果当前 GitHub 工具不支持 Git Data、文件超过当前连接器实际可处理范围，或直接二进制写入失败，应如实说明限制。项目已有网盘/云盘 Office 工作文件时，继续以该文件作为当前 Office 工作版本；本链路如果明确要求 GitHub 中存在 DOCX 才能继续，则在无法可靠提交时如实说明该自动化环节尚未完成，不为绕过限制额外制造重复副本或复杂中转链路。
 
 二进制传输完整与 Word 文档结构有效是两件事。正式 DOCX 不应把“直接解包并整体重写 OOXML”作为默认编辑方法；低层 OOXML 修改如果改变包内 XML、关系或序列化结果，必须进行相应完整性验证，涉及正式版式或兼容性时再通过 Microsoft Word 原生重新打开验证。Word 提示文件损坏、需要修复或无法正常打开时，不得把问题简单归因于 GitHub 推送。
 
@@ -247,7 +248,7 @@ Word COM / 文档结构脚本可用于检查机器能够较稳定判断的问题
 
 ## 八、artifact 与仓库 PDF 的关系
 
-仓库中与 DOCX 同目录的最新 PDF 是本轮 Word 渲染结果的主要版本化载体。
+对于 Office 日常直接保存在 GitHub 的项目，仓库中与 DOCX 同目录的最新 PDF 是本轮 Word 渲染结果的主要版本化载体。对于使用网盘/云盘承载 Office 工作文件的项目，该 PDF 是本轮 Word 原生渲染和版式 QA 的版本化检查产物，不取代网盘/云盘中的当前 Office 工作文件。
 
 artifact 的主要用途是：
 
@@ -307,9 +308,13 @@ runs-on: [self-hosted, Windows, X64, word]
 遇到 Word 自动化任务时，优先采用以下判断顺序：
 
 ```text
-项目级规则是否声明采用 GitHub + 网盘/云盘双存储模式？
-是 → 日常同步先按 OFFICE_CLOUD_SYNC.md 执行；除非明确要求 GitHub 归档或本链路专项操作，否则不继续执行 DOCX 入库流程
-否 → 继续判断
+项目是否使用网盘/云盘承载 Office 二进制工作文件？
+是 → 日常 Office 同步先按 OFFICE_CLOUD_SYNC.md 执行；GitHub 继续承担文本、修改历史和同步记录管理
+否 → 按项目现有 Office 存储规则继续判断
+
+当前任务是否需要把 DOCX 放入 GitHub？
+用户明确要求、需要 Word 原生渲染/PDF 版式 QA、需要里程碑归档或项目级规则明确要求 → 可以提交 GitHub
+否则 → 不为了日常同步额外提交 DOCX
 
 当前任务是否只是把 DOCX 提交 GitHub？
 是 → 优先 Git Data 直接二进制写入，不触发 Runner
