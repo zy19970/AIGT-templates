@@ -286,7 +286,6 @@ artifact 不应成为 PDF 回写仓库的前置条件，也不应因为 `upload-
 ## 十、异常处理
 
 1. **Runner Offline / 长时间 queued：** 保留 DOCX 提交，说明尚未渲染；不要把等待 Runner 接单误判成 Word 处理慢。
-2. **停在 Download action repository：** 优先检查是否仍在 self-hosted Word job 使用外部 `uses:`，按模板改回原生 Git / hosted artifact 方案。
 3. **Word 渲染失败：** 保留 DOCX 和日志，不把错误或旧 PDF 当正式结果。
 4. **字体/模板环境不一致：** 当前 PDF 不作为权威版式。
 5. **PDF 生成成功、push 失败：** 按 Git/网络问题处理，不误判为排版失败。
