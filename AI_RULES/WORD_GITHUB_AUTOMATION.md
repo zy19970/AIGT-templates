@@ -88,7 +88,7 @@ Windows self-hosted runner 只承担必须依赖本机 Windows、Microsoft Word�
 → PDF 直接提交回 DOCX 原目录
 → 获取本轮最新 PDF
 → 对需要验收的正式材料实际做 PDF 视觉检查
-→ 有问题：修改 DOCX，重新提交，并再次手动触发渲染检查
+→ 有问题：返回本次选定的 Word Skill 修正 DOCX；如仍需 Word 原生版式复核，再将修正版 DOCX 按需提交 GitHub 并重新触发渲染检查
 → 无问题：按当前任务要求完成或交用户审核
 ```
 
@@ -277,8 +277,8 @@ artifact 不应成为 PDF 回写仓库的前置条件，也不应因为 `upload-
 发现问题后，如需继续依赖真实 Word 版式复核，必须重新走检查链路：
 
 ```text
-修改 DOCX
-→ 重新提交
+返回本次选定的 Word Skill 修正 DOCX
+→ 如仍需 Word 原生版式复核，再将修正版 DOCX 按需提交 GitHub
 → AI 再次手动触发 workflow_dispatch
 → Word 重新渲染
 → PDF 重新回写
