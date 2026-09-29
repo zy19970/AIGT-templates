@@ -77,11 +77,11 @@ Windows self-hosted runner 只承担必须依赖本机 Windows、Microsoft Word�
 读取项目规则和目标文件
 → 按 GIT_OPERATIONS.md 确定目标分支；只有用户明确要求 PR 时才进入 PR 流程
 → 如果项目 Office 日常位于网盘/云盘，先取得当前最新 DOCX
-→ 按当前任务修改或确认 DOCX
-→ 将本轮需要进入自动化链路的 DOCX 二进制提交 GitHub
-→ 判断当前任务是否需要 Word 格式、版式或最终视觉检查
-→ 不需要：不触发本地 Runner，不生成新的 PDF
-→ 需要：AI 手动触发 workflow_dispatch
+→ 使用本次选定的 Word Skill 完成本轮 DOCX 处理或确认
+→ 判断当前任务是否需要 Word 原生渲染、PDF 版式 QA，或存在其他明确要求 DOCX 进入 GitHub 的场景
+→ 不需要：按项目规则保存 Office 工作文件，不提交 GitHub，本自动化链路结束
+→ 需要：将本轮待检查 DOCX 二进制按需提交 GitHub
+→ AI 手动触发 workflow_dispatch
 → Windows self-hosted runner 使用原生 Git 同步目标提交
 → Microsoft Word 原生导出 PDF
 → 确认 PDF 已生成、非空且与当前 DOCX 对应
