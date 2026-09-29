@@ -5,25 +5,36 @@
 
 ## 一、先理解这套方法
 
-本文件是一条按需调用的 GitHub + Microsoft Word 自动化工具链。是否将当前 Office 文件提交 GitHub，由项目规则及 `OFFICE_CLOUD_SYNC.md` 决定；进入本链路后，本文件只负责 GitHub 中的 DOCX 提交、Word 原生渲染、PDF 回写与 QA，不重新定义 Office 日常存储和同步关系。
+本文件是一条按需调用的 GitHub + Microsoft Word 自动化工具链。是否将当前 Office 文件提交 GitHub，由项目规则及 `OFFICE_CLOUD_SYNC.md` 决定；本文件只负责 DOCX 按需进入 GitHub 后的二进制提交、Word 原生渲染、PDF 回写与 QA，Office 工作文件的日常保存位置仍由项目规则及 `OFFICE_CLOUD_SYNC.md` 决定。
 
 核心职责分为四层：
 
 ```text
-AI / ChatGPT
-修改 DOCX，并把 DOCX 二进制提交 GitHub
+本次选定的 Word Skill
+完成 DOCX 排版、校验或修复
+        ↓
+按项目规则保存当前 Office 工作文件
+采用网盘/云盘协作时，更新原网盘/云盘位置
+        ↓
+当前任务是否需要进入 Word 原生渲染 / PDF 版式 QA 链路？
+        ↓
+不需要
+→ DOCX 不提交 GitHub，本自动化链路结束
+
+需要
+→ AI / ChatGPT 将本轮待检查 DOCX 按需提交 GitHub
         ↓
 GitHub
-保存 DOCX 版本；普通 push 不自动渲染 PDF
+保存本轮用于自动化检查的 DOCX；普通 push 不自动渲染 PDF
         ↓
 AI / ChatGPT
-需要进行 Word 格式或版式检查时，手动触发 workflow_dispatch
+手动触发 workflow_dispatch
         ↓
 Windows self-hosted runner
 原生 Git 同步 → Microsoft Word → 同目录 PDF → PDF 回写仓库
         ↓
 GitHub-hosted runner / AI
-按需打包或获取最新 PDF → 实际查看 PDF 做最终视觉检查
+按需获取最新 PDF → 实际查看 PDF 做最终视觉检查
 ```
 
 Windows self-hosted runner 只承担必须依赖本机 Windows、Microsoft Word、字体或模板环境的工作。能在 GitHub-hosted runner 或 AI 当前环境完成的打包、下载、文本分析等工作，不无必要占用 Windows Word Runner。
