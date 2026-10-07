@@ -50,7 +50,7 @@ git push --force
 
 ## 五、提交原则
 
-凡修改需要进入 Git 提交，且当前环境支持 Git Data API 时，无论单文件或多文件、文本或二进制，默认优先采用 Git Data 原子提交链路：`create_blob → create_tree → create_commit → update_ref(force=false)`；只有该能力不可用或明确失败时，才改用 `create_file` / `update_file`、本地 `git commit/push`、workflow 等其他提交方式。执行时以目标分支最新 HEAD 为基线，提交后重新读取目标 branch/ref 和实际变更进行验证。
+凡修改需要进入 Git 提交，且当前环境支持 Git Data API 时，默认优先采用 Git Data 原子提交链路：`create_blob → create_tree → create_commit → update_ref(force=false)`；只有该能力不可用或明确失败时，才改用 `create_file` / `update_file`、本地 `git commit/push`、workflow 等其他提交方式。
 
 **一个明确修改目的对应一个可理解的提交。**
 
