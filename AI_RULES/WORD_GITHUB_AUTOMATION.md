@@ -172,7 +172,9 @@ workflow A 用 GITHUB_TOKEN 推送 DOCX/PDF
 
 ## 五、DOCX 二进制提交 GitHub
 
-`.docx` 是二进制 ZIP/OOXML 文件，不得按 UTF-8 文本写入。当前环境支持 GitHub Git Data 时，**默认直接使用 Git Data 写入，不通过临时 workflow、临时 Base64 文件或云盘中转搬运 DOCX**。
+`.docx` 是二进制 ZIP/OOXML 文件，不得按 UTF-8 文本写入。本节的 Git Data 标准路径适用于 AI/ChatGPT 通过远程 GitHub 连接器/API 直接写入 DOCX 原始字节的场景；该场景支持 Git Data 时，优先直接写入，不通过临时 workflow、临时 Base64 文件或云盘中转搬运 DOCX。
+
+如果 DOCX 已位于本地开发工作区或 Runner 工作区，应按 `GIT_OPERATIONS.md` 及本文件第四节使用对应的原生 Git 工作流，不得仅为统一接口而将本地文件重新经远程 API 写入。无论采用哪种方式，都要核对目标分支最新 HEAD、实际变更范围和最终目标路径；更新远端时使用非强制覆盖方式，并在发现并发更新时重新读取和协调差异。
 
 标准路径：
 
@@ -195,7 +197,7 @@ DOCX 原始字节
 4. 新版本原则上覆盖原路径，依靠 Git 历史保留版本，不无意义创建 `v2`、`final`、`最终版2` 等重复文件。
 5. API 调用成功不等于文件已正确进入仓库。提交后至少确认目标路径存在于预期分支和新 commit，且 blob 已更新；环境允许时再核对文件大小或哈希。
 6. 不把 workflow 已启动、临时文件已生成或中间载荷已上传当作 DOCX 推送完成的依据。
-7. 如果当前 GitHub 工具不支持 Git Data、文件超过当前连接器实际可处理范围，或直接二进制写入失败，应如实说明限制。项目已有网盘/云盘 Office 工作文件时，继续以该文件作为当前 Office 工作版本；本链路如果明确要求 GitHub 中存在 DOCX 才能继续，则在无法可靠提交时如实说明该自动化环节尚未完成，不为绕过限制额外制造重复副本或复杂中转链路。
+7. 在远程连接器/API 直写场景中，如果当前 GitHub 工具不支持 Git Data、文件超过当前连接器实际可处理范围，或直接二进制写入失败，应如实说明限制。项目已有网盘/云盘 Office 工作文件时，继续以该文件作为当前 Office 工作版本；本链路如果明确要求 GitHub 中存在 DOCX 才能继续，则在无法可靠提交时如实说明该自动化环节尚未完成，不为绕过限制额外制造重复副本或复杂中转链路。
 
 二进制传输完整与 Word 文档结构有效是两件事。正式 DOCX 不应把“直接解包并整体重写 OOXML”作为默认编辑方法；低层 OOXML 修改如果改变包内 XML、关系或序列化结果，必须进行相应完整性验证，涉及正式版式或兼容性时再通过 Microsoft Word 原生重新打开验证。Word 提示文件损坏、需要修复或无法正常打开时，不得把问题简单归因于 GitHub 推送。
 
@@ -330,7 +332,7 @@ runs-on: [self-hosted, Windows, X64, word]
 
 当前任务是否按项目规则或用户要求，需要把 DOCX 提交 GitHub（包括为了 Word QA 提供输入）？
 否 → 按项目规则保存 Office 工作文件，不提交 GitHub，也不触发 Runner
-是 → 优先使用 Git Data 直接二进制写入，并核验提交结果
+是 → 按 GIT_OPERATIONS.md 根据当前操作环境选择远程 Git Data API 或本地原生 Git 流程，并核验提交结果
 
 当前任务是否需要真实 Word 格式 / 版式检查？
 否 → DOCX 如有要求则正常提交；不触发 Word→PDF workflow

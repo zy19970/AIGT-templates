@@ -50,7 +50,13 @@ git push --force
 
 ## 五、提交原则
 
-凡修改需要进入 Git 提交，且当前环境支持 Git Data API 时，默认优先采用 Git Data 原子提交链路：`create_blob → create_tree → create_commit → update_ref(force=false)`；只有该能力不可用或明确失败时，才改用 `create_file` / `update_file`、本地 `git commit/push`、workflow 等其他提交方式。
+提交方式按当前实际操作环境选择，不要求所有场景使用同一种接口：
+
+1. **远程连接器直接修改 GitHub 仓库内容时**，如果支持 Git Data API，优先采用 Git Data 原子提交链路：`create_blob → create_tree → create_commit → update_ref(force=false)`。
+2. **本地开发、测试或本地工作区已有修改且需要提交时**，沿用项目既有的本地 Git 工作流，先检查状态和 diff，再按项目约定执行 `git commit/push`；不得仅为满足 API 优先偏好而把本地文件重新组织成远程 API 提交。
+3. **self-hosted Runner** 沿用项目既有的原生 Git 流程；Windows Word Runner 的同步与 PDF 回写按 `WORD_GITHUB_AUTOMATION.md` 执行。
+
+无论采用哪种方式，都必须以目标分支最新状态为依据，核对实际 diff，并使用非强制覆盖的更新方式或等效并发保护。发现目标分支已前进或存在并发修改时，重新读取并协调差异；不得强推覆盖，也不得把 API 调用成功或本地提交成功直接等同于远端结果已核验。
 
 **一个明确修改目的对应一个可理解的提交。**
 
