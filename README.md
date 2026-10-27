@@ -4,9 +4,9 @@
 
 ## 核心入口
 
-`AGENTS.md` 是 AI 执行任务时的统一入口。对 GitHub 仓库开展实质性工作时，应先读取 `AGENTS.md` 和 `AI_RULES/GIT_OPERATIONS.md`；已有项目的延续性工作再按 `AGENTS.md` 要求读取完整 Git 提交历史及提交说明。
+`AGENTS.md` 是唯一的 AI 执行规则入口，具体规则加载顺序与项目恢复流程均以该文件为准。对 GitHub 仓库开展实质性工作时，按 `AGENTS.md` 读取基础必读规则：`AI_RULES/GIT_OPERATIONS.md` 负责 Git 操作，`AI_RULES/MEMORY_PROTOCOL.md` 负责目标项目记忆的读取、逐轮记录、更新和恢复。已有项目的延续性工作应先恢复目标项目的 `MEMORY.md` 和最近的会话记录；只有在记忆缺失、冲突、不足以回答当前问题，或需要核验具体修改时，才定向读取相关 Git 提交说明和 diff。
 
-`AI_RULES/` 存放基础规则和按任务类型拆分的专项规则。除基础必读的 `GIT_OPERATIONS.md` 外，只读取与当前任务直接相关的其他专项文件，不要求一次性加载全部规则。
+`AI_RULES/` 存放基础规则和按任务类型拆分的专项规则。`GIT_OPERATIONS.md` 与 `MEMORY_PROTOCOL.md` 是基础必读规则；其他专项规则按 `AGENTS.md` 的路由要求，仅读取与当前任务直接相关的文件，不要求一次性加载全部规则。
 
 ## 使用方式
 
