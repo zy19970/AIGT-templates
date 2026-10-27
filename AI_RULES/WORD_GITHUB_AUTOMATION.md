@@ -16,19 +16,22 @@
 按项目规则保存当前 Office 工作文件
 采用网盘/云盘协作时，更新原网盘/云盘位置
         ↓
-当前任务是否需要进入 Word 原生渲染 / PDF 版式 QA 链路？
+当前任务是否按项目规则或用户要求，需要将 DOCX 提交到 GitHub？
+（包括：明确要求入库，或为了执行 Word 原生版式 QA 而需要提供 GitHub 中的 DOCX）
         ↓
 不需要
-→ DOCX 不提交 GitHub，本自动化链路结束
+→ 按项目规则保存 Office 工作文件；不提交 GitHub，本自动化链路结束
 
 需要
-→ AI / ChatGPT 将本轮待检查 DOCX 按需提交 GitHub
+→ AI / ChatGPT 将 DOCX 按需提交 GitHub
         ↓
-GitHub
-保存本轮用于自动化检查的 DOCX；普通 push 不自动渲染 PDF
+当前任务是否需要真实 Word 渲染 / PDF 版式 QA？
         ↓
-AI / ChatGPT
-手动触发 workflow_dispatch
+不需要
+→ 核验 DOCX 提交结果；不触发 Runner，本自动化链路结束
+
+需要
+→ AI / ChatGPT 手动触发 workflow_dispatch
         ↓
 Windows self-hosted runner
 原生 Git 同步 → Microsoft Word → 同目录 PDF → PDF 回写仓库
@@ -78,10 +81,11 @@ Windows self-hosted runner 只承担必须依赖本机 Windows、Microsoft Word�
 → 按 GIT_OPERATIONS.md 确定目标分支；只有用户明确要求 PR 时才进入 PR 流程
 → 如果项目 Office 日常位于网盘/云盘，先取得当前最新 DOCX
 → 使用本次选定的 Word Skill 完成本轮 DOCX 处理或确认
-→ 判断当前任务是否需要 Word 原生渲染、PDF 版式 QA，或存在其他明确要求 DOCX 进入 GitHub 的场景
-→ 不需要：按项目规则保存 Office 工作文件，不提交 GitHub，本自动化链路结束
-→ 需要：将本轮待检查 DOCX 二进制按需提交 GitHub
-→ AI 手动触发 workflow_dispatch
+→ 分开判断两个问题：① 是否按项目规则或用户要求需要将 DOCX 提交 GitHub；② 是否需要 Word 原生渲染和 PDF 版式 QA
+→ DOCX 不需要进入 GitHub（也不需要通过 GitHub Runner 做 QA）：按项目规则保存 Office 工作文件，本自动化链路结束
+→ DOCX 需要进入 GitHub：按需提交本轮 DOCX 二进制，并核验提交结果
+→ 如果不需要 Word 原生渲染 / PDF 版式 QA：不触发 Runner，按当前任务要求完成或交用户审核
+→ 如果需要 Word 原生渲染 / PDF 版式 QA：AI 手动触发 workflow_dispatch
 → Windows self-hosted runner 使用原生 Git 同步目标提交
 → Microsoft Word 原生导出 PDF
 → 确认 PDF 已生成、非空且与当前 DOCX 对应
@@ -324,12 +328,13 @@ runs-on: [self-hosted, Windows, X64, word]
 尚未确定 → 先按项目规则判断；使用网盘/云盘承载 Office 的项目按 OFFICE_CLOUD_SYNC.md 执行
 已确定 → 继续本文件的自动化处理判断
 
-当前任务是否只是把 DOCX 提交 GitHub？
-是 → 优先 Git Data 直接二进制写入，不触发 Runner
+当前任务是否按项目规则或用户要求，需要把 DOCX 提交 GitHub（包括为了 Word QA 提供输入）？
+否 → 按项目规则保存 Office 工作文件，不提交 GitHub，也不触发 Runner
+是 → 优先使用 Git Data 直接二进制写入，并核验提交结果
 
-当前任务是否需要真实 Word 格式/版式检查？
-否 → 正常提交 DOCX，不触发 Word→PDF workflow
-是 → 手动 workflow_dispatch，再使用 Windows self-hosted runner
+当前任务是否需要真实 Word 格式 / 版式检查？
+否 → DOCX 如有要求则正常提交；不触发 Word→PDF workflow
+是 → 确认 DOCX 已进入 GitHub，再手动 workflow_dispatch，使用 Windows self-hosted runner
 
 是否必须依赖 Microsoft Word？
 是 → Windows self-hosted runner
